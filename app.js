@@ -13,6 +13,22 @@ function sizeViewport(){
 }
 sizeViewport();window.addEventListener('resize',sizeViewport);window.visualViewport?.addEventListener('resize',sizeViewport);
 const canvas = $('game'), ctx = canvas.getContext('2d', { alpha: false });
+// Match display pixels without changing the 360x640 game and input coordinates.
+let canvasSizeDirty = true, renderedPixelRatio = 0;
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const pixelRatio = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+  const width = Math.max(CONFIG.logical_width, Math.round(rect.width * pixelRatio));
+  const height = Math.max(CONFIG.logical_height, Math.round(rect.height * pixelRatio));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width; canvas.height = height;
+  }
+  renderedPixelRatio = window.devicePixelRatio || 1;
+  canvasSizeDirty = false;
+}
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { canvasSizeDirty = true; }).observe(canvas);
+window.addEventListener('resize', () => { canvasSizeDirty = true; });
+window.visualViewport?.addEventListener('resize', () => { canvasSizeDirty = true; });
 const layer = $('modal-layer'), modal = $('modal'), specialButton = $('special');
 const images = {}; let game, loaded = false, lastTime = null, shownPhase = '', hudTime = 0;
 const sheets = { walk: SPRITE_DATA['librarian-walk'], run: SPRITE_DATA['librarian-run'], actions: SPRITE_DATA['librarian-actions'], cat: SPRITE_DATA['cat-cleaning-actions'], effects: SPRITE_DATA['paint-cleaning-effects'] };
@@ -106,7 +122,9 @@ function clipFloor() {
 }
 function shadow(p, width, height) { ctx.fillStyle = '#62481c2a'; ctx.beginPath(); ctx.ellipse(p.x, p.y, width, height, 0, 0, Math.PI * 2); ctx.fill(); }
 function render() {
-  ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#f5dfb6'; ctx.fillRect(0, 0, 360, 640);
+  if (canvasSizeDirty || renderedPixelRatio !== (window.devicePixelRatio || 1)) resizeCanvas();
+  ctx.setTransform(canvas.width / CONFIG.logical_width, 0, 0, canvas.height / CONFIG.logical_height, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.fillStyle = '#f5dfb6'; ctx.fillRect(0, 0, 360, 640);
   if (!images['library-background']) return;
   const factor = Math.min(360 / 941, 640 / 1672), bw = 941 * factor, bh = 1672 * factor;
   ctx.drawImage(images['library-background'], (360 - bw) / 2, (640 - bh) / 2, bw, bh);
